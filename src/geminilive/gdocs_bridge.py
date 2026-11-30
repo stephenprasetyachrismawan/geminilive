@@ -11,6 +11,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -188,19 +189,36 @@ def read_doc_text(doc_id: str) -> str:
 
 
 def append_doc_text(doc_id: str, text: str) -> None:
-    """Append text to the end of a Google Doc using the ``gdocs`` CLI."""
-    proc = subprocess.run(
-        [_gdocs_bin(), "mutate", "append", doc_id, text],
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        check=False,
-        timeout=30,
-    )
-    if proc.returncode != 0:
-        err = (proc.stderr or proc.stdout).strip()
-        raise RuntimeError(f"gdocs append failed ({proc.returncode}): {err}")
+    """Append text to the end of a Google Doc using ``gdocs mutate batch`` via a temp JSON file.
+
+    Using a JSON file avoids Windows ``cmd.exe`` wrapper truncation on newlines/special chars.
+    """
+    ops_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            suffix=".json",
+            encoding="utf-8",
+            delete=False,
+        ) as tmp:
+            json.dump([{"op": "append", "text": text}], tmp)
+            ops_path = Path(tmp.name)
+
+        proc = subprocess.run(
+            [_gdocs_bin(), "mutate", "batch", doc_id, "-f", str(ops_path)],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+            timeout=30,
+        )
+        if proc.returncode != 0:
+            err = (proc.stderr or proc.stdout).strip()
+            raise RuntimeError(f"gdocs append failed ({proc.returncode}): {err}")
+    finally:
+        if ops_path is not None:
+            ops_path.unlink(missing_ok=True)
 
 
 async def execute_prompt_direct(
