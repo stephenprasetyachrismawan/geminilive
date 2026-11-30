@@ -1,37 +1,214 @@
 # geminilive
 
-Direct Google Docs bridge connecting **Gemini Live on your phone** to the local **Antigravity CLI (`agy`)** — no HTTP server, no Cloudflare Tunnel, and zero extra runtime dependencies.
+> **Control your local computer and build projects by voice from Gemini Live on your phone — powered by Antigravity CLI and a zero-cost Google Docs bridge.**
 
-## How It Works
+[![Python 3.14+](https://img.shields.io/badge/python-3.14%2B-blue.svg)](https://www.python.org/downloads/)
+[![Zero Runtime Dependencies](https://img.shields.io/badge/dependencies-zero%20runtime-brightgreen.svg)](#installation)
+[![Typed](https://img.shields.io/badge/typing-mypy%20strict-informational.svg)](#development)
+[![Lint](https://img.shields.io/badge/lint-ruff-purple.svg)](#development)
 
-1. From your phone (or Gemini Live), append a line starting with `PROMPT:` (or `TANYA:`, `QUERY:`, `CMD:`) to your Google Doc.
-2. `geminilive` polls the document every 2 seconds via `gdocs`, runs the prompt directly in Antigravity CLI (`--dangerously-skip-permissions`), and preserves the same CLI chat session until 10 minutes of inactivity (or `PROMPT: NEW: ...`).
-3. The answer is automatically appended under `REPLY:` at the bottom of the Google Doc for Gemini Live to read aloud.
+`geminilive` bridges **Gemini Live on your phone** to your local **Antigravity CLI (`agy`)** without needing an HTTP server, ngrok, Cloudflare Tunnel, or extra paid API keys. Your Google Doc acts as a lightweight, real-time mailbox: Gemini Live writes structured prompts, `geminilive` executes them locally with permission bypass enabled, and appends the response back for Gemini Live to read aloud naturally.
 
-## Configuration
+---
 
-Copy `.env.example` to `.env` and set `GDOCS_DOC_ID`:
+## Key Features
+
+- **Zero Infrastructure & Zero Paid API Keys** — No public ports, no tunneling setup, and no external runtime Python dependencies (pure standard library).
+- **Direct Antigravity CLI Execution** — Runs `agy` in-process with `--dangerously-skip-permissions` and `--output-format=json` for smooth, non-blocking execution.
+- **Persistent Named Sessions** — Tag prompts by project (`PROMPT [session: my-app]: ...`). Session mappings are stored permanently on your PC (`.geminilive_sessions.json`), so clearing the Google Doc or deleting a mobile chat never erases your Antigravity CLI conversation history.
+- **Automatic 10-Minute Inactivity Rollover** — Unnamed sessions automatically expire and start fresh after 10 minutes of inactivity (`GEMINILIVE_SESSION_TTL_SECONDS=600`), or immediately with `NEW:`.
+- **Auto-Start & Auto-Stop with Antigravity** — Optional `SessionStart` hook launches a single hidden watcher whenever Antigravity opens and exits cleanly when Antigravity closes.
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Phone["📱 Gemini Live (Phone)"] -->|"1. Appends PROMPT [session: ...]"| Doc["📄 Google Doc (Mailbox)"]
+    Doc -->|"2. Polls every 2s via gdocs"| Bridge["⚡ geminilive Bridge (PC)"]
+    Bridge -->|"3. Executes with --dangerously-skip-permissions"| CLI["🤖 Antigravity CLI (agy)"]
+    Bridge <-->|"Persistent Session Registry"| Store[("💾 .geminilive_sessions.json")]
+    CLI -->|"4. JSON Output"| Bridge
+    Bridge -->|"5. Appends REPLY [session | cli]"| Doc
+    Doc -->|"6. Reads REPLY aloud"| Phone
+```
+
+---
+
+## Prerequisites
+
+- **Python 3.14+**
+- **Antigravity** installed with the `agy` CLI available on `PATH`
+- **Google Docs plugin (`gdocs`)** installed and signed in via Antigravity
+- A **Google Doc** accessible from both your phone (Gemini Live) and your computer
+
+---
+
+## Quick Start (3 Minutes)
+
+### 1. Clone & Set Up Virtual Environment
+
+```powershell
+git clone https://github.com/stephenprasetyachrismawan/geminilive.git
+cd geminilive
+
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install --upgrade pip
+.venv\Scripts\python.exe -m pip install -e ".[dev]"
+```
+
+### 2. Configure `.env`
+
+Copy `.env.example` to `.env` and set your Google Doc ID (the string between `/d/` and `/edit` in your document URL):
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-## Running
+Edit `.env`:
+
+```dotenv
+GDOCS_DOC_ID=<YOUR_GOOGLE_DOC_ID>
+GDOCS_POLL_SECONDS=2
+GEMINILIVE_SESSION_TTL_SECONDS=600
+GEMINILIVE_AGY_BIN=agy
+GEMINILIVE_CLI_TIMEOUT_SECONDS=120
+GEMINILIVE_DISABLE_SLASH_COMMANDS=true
+```
+
+### 3. Start the Watcher
 
 ```powershell
 .\start.ps1
 ```
 
-Or directly:
+Or run directly:
 
 ```powershell
 .venv\Scripts\python.exe -m geminilive.main
 ```
 
-## Development Checks
+---
+
+## Using with Gemini Live on Your Phone
+
+For the best experience, save the prompt below as a **Gem** (or paste it at the start of a Gemini / Gemini Live chat) and replace `<YOUR_GOOGLE_DOC_URL>` with your document link:
+
+```text
+You are my personal engineering assistant connected directly to my computer (via Antigravity CLI).
+
+Background bridge protocol (do NOT narrate these mechanics out loud):
+- Communication channel: <YOUR_GOOGLE_DOC_URL>
+- Whenever I ask to inspect my computer, check projects/files, write or edit code, run commands, or continue prior work:
+  1. Pick a consistent session name for the topic or project (e.g., `general`, `geminilive`, or the app name).
+  2. Append to the bottom of the document using this exact format:
+     PROMPT [session: <session-name>]: <full instruction for my computer>
+     (To force a brand-new clean session for that topic, prefix with `NEW:`, e.g. `PROMPT [session: <session-name>]: NEW: <instruction>`.)
+  3. My computer will process it and append:
+     REPLY [session: <session-name> | cli: <conversation-id>]:
+     <result>
+     ---
+  4. Read the latest matching `REPLY` block and summarize it naturally.
+
+Conversation style:
+- Speak naturally and concisely, like a real assistant sitting at my desk.
+- Never say "I am editing the Google Doc" or "I added a PROMPT line". Say things like "Sure, checking your computer now..." or "On it."
+- Summarize results for voice instead of reading long raw code or file paths unless asked.
+- All project files and session histories persist permanently on my PC even if the doc is cleared.
+```
+
+---
+
+## Protocol Reference
+
+| Marker in Google Doc | Behavior |
+| --- | --- |
+| `PROMPT: <text>` | Runs `<text>` in the active default session (also accepts `QUERY:`, `CMD:`, `TANYA:`). |
+| `PROMPT [session: my-app]: <text>` | Runs `<text>` in the persistent named session `my-app`, resuming its stored `cli_conversation_id` even after restarts or doc clears. |
+| `PROMPT [session: my-app]: NEW: <text>` | Resets `my-app` and starts a brand-new Antigravity CLI conversation (also accepts `BARU:`). |
+| `REPLY [session: ... \| cli: ...]:` | Automatically appended by `geminilive` with the CLI output and session identity. |
+
+---
+
+## Auto-Start & Auto-Stop with Antigravity (Windows)
+
+You can configure Antigravity to launch a single hidden watcher automatically whenever a session starts, and exit automatically when Antigravity closes.
+
+Create or update `~/.gemini/config/hooks.json`:
+
+```json
+{
+  "geminilive-gdocs-watcher": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"C:\\path\\to\\geminilive\\scripts\\ensure_watcher.ps1\"",
+        "timeout": 10
+      }
+    ]
+  }
+}
+```
+
+How `scripts/ensure_watcher.ps1` works:
+1. Checks `.geminilive_watcher.pid` — if a watcher is already running, exits immediately (no duplicates).
+2. Otherwise starts `.venv\Scripts\python.exe -m geminilive.main --watch-process Antigravity.exe` hidden in the background and logs to `.geminilive_watcher.log`.
+3. When `Antigravity.exe` exits, the watcher automatically terminates and cleans up `.geminilive_watcher.pid`.
+
+---
+
+## Configuration Reference
+
+| Variable | Required | Default | Description |
+| --- | --- | --- | --- |
+| `GDOCS_DOC_ID` | Yes | — | Google Docs document ID (between `/d/` and `/edit` in URL) |
+| `GDOCS_POLL_SECONDS` | No | `2.0` | Polling interval in seconds |
+| `GEMINILIVE_SESSION_TTL_SECONDS` | No | `600` | Idle timeout (seconds) before default session resets |
+| `GEMINILIVE_AGY_BIN` | No | `agy` | Executable name or full path to Antigravity CLI |
+| `GEMINILIVE_CLI_WORKDIR` | No | *(current dir)* | Optional working directory for `agy` subprocess |
+| `GEMINILIVE_CLI_TIMEOUT_SECONDS` | No | `120` | Max execution time (seconds) per CLI invocation |
+| `GEMINILIVE_DISABLE_SLASH_COMMANDS` | No | `true` | Pass `--disable-slash-commands` to `agy` |
+
+---
+
+## Project Structure
+
+```text
+geminilive/
+├── scripts/
+│   └── ensure_watcher.ps1       # Idempotent auto-start launcher for Antigravity hook
+├── src/geminilive/
+│   ├── cli_runner.py            # Async Antigravity CLI subprocess runner (no shell)
+│   ├── config.py                # Minimal .env & environment config loader
+│   ├── gdocs_bridge.py          # Google Docs polling loop, parser & persistent history store
+│   ├── main.py                  # CLI entrypoint (`python -m geminilive.main`)
+│   ├── models.py                # Typed CliResult dataclass
+│   └── session_manager.py       # Single-session lock & 10-minute inactivity TTL
+├── tests/unit/
+│   └── test_gdocs_bridge.py     # Unit tests for config, parser, CLI args, sessions & resume
+├── .env.example
+├── pyproject.toml
+├── start.ps1
+└── README.md
+```
+
+---
+
+## Security & Privacy
+
+- **Keep your Google Doc private** (accessible only to your own Google account). Anyone with edit access to that document can execute prompts on your machine.
+- **No secrets in Git**: `.env`, `.geminilive_sessions.json`, `.geminilive_watcher.pid`, and `.geminilive_watcher.log` are all excluded via `.gitignore`.
+- **No shell injection**: `agy` and `gdocs` are invoked via direct argument lists (`subprocess` / `create_subprocess_exec`), never through a shell.
+
+---
+
+## Development
+
+Run tests, strict typechecking, and linting:
 
 ```powershell
-.venv\Scripts\python.exe -m pytest
+.venv\Scripts\python.exe -m pytest -v
 .venv\Scripts\python.exe -m mypy src tests
 .venv\Scripts\python.exe -m ruff check src tests
 ```
