@@ -157,7 +157,17 @@ def extract_pending_prompt(doc_text: str) -> PendingPrompt | None:
 
 
 def _gdocs_bin() -> str:
-    return shutil.which("gdocs") or "gdocs"
+    override = os.environ.get("GDOCS_BIN", "").strip()
+    if override:
+        return override
+    found = shutil.which("gdocs")
+    if found:
+        return found
+    if os.name == "nt":
+        fallback = Path.home() / ".gemini" / "antigravity" / "bin" / "gdocs.cmd"
+        if fallback.is_file():
+            return str(fallback)
+    return "gdocs"
 
 
 def read_doc_text(doc_id: str) -> str:
@@ -384,6 +394,11 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Exit automatically when no process with this name is running (e.g. Antigravity.exe).",
     )
+    parser.add_argument(
+        "--log-file",
+        default=None,
+        help="Optional file path to write watcher logs.",
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -403,9 +418,15 @@ def main(argv: list[str] | None = None) -> int:
             disable_slash_commands=config.disable_slash_commands,
         )
 
+    handlers: list[logging.Handler] = [logging.StreamHandler()]
+    if args.log_file:
+        handlers.append(logging.FileHandler(args.log_file, encoding="utf-8"))
+
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+        handlers=handlers,
+        force=True,
     )
     pid_file = Path(".geminilive_watcher.pid")
     try:

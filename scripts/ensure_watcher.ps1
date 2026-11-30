@@ -13,20 +13,21 @@ if (Test-Path $PidFile) {
     $ExistingPid = (Get-Content $PidFile -ErrorAction SilentlyContinue | Select-Object -First 1)
     if ($ExistingPid -match '^\d+$') {
         $Proc = Get-Process -Id ([int]$ExistingPid) -ErrorAction SilentlyContinue
-        if ($Proc -and -not $Proc.HasExited) {
+        if ($Proc -and -not $Proc.HasExited -and $Proc.ProcessName -match '^python') {
             exit 0
         }
     }
 }
 
-$Proc = Start-Process -FilePath $PythonExe `
-    -ArgumentList "-m", "geminilive.main", "--watch-process", "Antigravity.exe" `
-    -WorkingDirectory $RepoRoot `
-    -WindowStyle Hidden `
-    -RedirectStandardError $LogFile `
-    -PassThru
+$CmdLine = "`"$PythonExe`" -m geminilive.main --watch-process Antigravity.exe --log-file `"$LogFile`""
+$Startup = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ ShowWindow = [uint16]0 }
+$Result = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{
+    CommandLine = $CmdLine
+    CurrentDirectory = $RepoRoot
+    ProcessStartupInformation = $Startup
+}
 
-if ($Proc) {
-    Set-Content -Path $PidFile -Value $Proc.Id -Encoding ascii
+if ($Result -and $Result.ReturnValue -eq 0 -and $Result.ProcessId) {
+    Set-Content -Path $PidFile -Value $Result.ProcessId -Encoding ascii
 }
 exit 0
