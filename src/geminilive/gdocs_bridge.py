@@ -6,6 +6,7 @@ import argparse
 import asyncio
 import json
 import logging
+import os
 import re
 import shutil
 import subprocess
@@ -243,12 +244,37 @@ def format_reply_block(
     return f"\n\n{header}\n{reply_text}\n---\n"
 
 
+def is_process_running(process_name: str) -> bool:
+    """Return True if at least one process matching ``process_name`` is running."""
+    if not process_name.strip():
+        return True
+    if os.name == "nt":
+        proc = subprocess.run(
+            ["tasklist", "/FI", f"IMAGENAME eq {process_name}", "/NH"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+            timeout=10,
+        )
+        return process_name.lower() in proc.stdout.lower()
+    pgrep_proc = subprocess.run(
+        ["pgrep", "-f", process_name],
+        capture_output=True,
+        check=False,
+        timeout=10,
+    )
+    return pgrep_proc.returncode == 0
+
+
 def run_bridge_loop(
     config: AppConfig,
     *,
     runner: CliRunner | None = None,
     sessions: SessionManager | None = None,
     history: SessionHistoryStore | None = None,
+    watch_process: str | None = None,
 ) -> None:
     """Continuously poll Google Docs for new PROMPT blocks and append REPLY blocks."""
     cli_runner: CliRunner = AntigravityCliRunner(config) if runner is None else runner
@@ -264,13 +290,17 @@ def run_bridge_loop(
     last_handled: tuple[int, str, str | None] | None = None
 
     logger.info(
-        "Direct Google Docs bridge started (doc_id=%s, poll=%.1fs, ttl=%.0fs)",
+        "Direct Google Docs bridge started (doc_id=%s, poll=%.1fs, ttl=%.0fs, watch=%s)",
         config.gdocs_doc_id,
         config.gdocs_poll_seconds,
         config.session_ttl_seconds,
+        watch_process or "none",
     )
 
     while True:
+        if watch_process and not is_process_running(watch_process):
+            logger.info("Watched process %s is no longer running; exiting bridge.", watch_process)
+            return
         try:
             doc_text = read_doc_text(config.gdocs_doc_id)
             pending = extract_pending_prompt(doc_text)
@@ -349,6 +379,11 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Polling interval in seconds (overrides GDOCS_POLL_SECONDS).",
     )
+    parser.add_argument(
+        "--watch-process",
+        default=None,
+        help="Exit automatically when no process with this name is running (e.g. Antigravity.exe).",
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -372,7 +407,16 @@ def main(argv: list[str] | None = None) -> int:
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
-    run_bridge_loop(config)
+    pid_file = Path(".geminilive_watcher.pid")
+    try:
+        run_bridge_loop(config, watch_process=args.watch_process)
+    finally:
+        if pid_file.is_file():
+            try:
+                if pid_file.read_text(encoding="utf-8").strip() == str(os.getpid()):
+                    pid_file.unlink()
+            except OSError:
+                pass
     return 0
 
 

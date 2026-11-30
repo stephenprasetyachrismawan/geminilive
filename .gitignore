@@ -5,6 +5,8 @@ venv/
 .env.*
 !.env.example
 .geminilive_sessions.json
+.geminilive_watcher.pid
+.geminilive_watcher.log
 
 # Python bytecode & packaging artifacts
 __pycache__/
