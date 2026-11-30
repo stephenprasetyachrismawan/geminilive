@@ -1,5 +1,16 @@
 # geminilive
 
+<p align="center">
+  <strong>English</strong> |
+  <a href="./docs/README.id.md">Bahasa Indonesia</a> |
+  <a href="./docs/README.zh-CN.md">简体中文</a> |
+  <a href="./docs/README.ja.md">日本語</a> |
+  <a href="./docs/README.ko.md">한국어</a> |
+  <a href="./docs/README.es.md">Español</a> |
+  <a href="./docs/README.fr.md">Français</a> |
+  <a href="./docs/README.de.md">Deutsch</a>
+</p>
+
 > **Control your local computer and build projects by voice from Gemini Live on your phone — powered by Antigravity CLI and a zero-cost Google Docs bridge.**
 
 [![Python 3.14+](https://img.shields.io/badge/python-3.14%2B-blue.svg)](https://www.python.org/downloads/)
