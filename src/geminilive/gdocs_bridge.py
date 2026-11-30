@@ -24,10 +24,10 @@ from geminilive.session_manager import SessionError, SessionManager
 logger = logging.getLogger("geminilive.gdocs_bridge")
 
 _PROMPT_LINE_RE = re.compile(
-    r"^\s*(?:PROMPT|QUERY|CMD|TANYA)(?:\s*\[session\s*:\s*([^\]]+)\])?\s*:\s*(.*)$",
+    r"^\s*(?:PROMPT|QUERY|CMD|TANYA)(?:\s*\\?\[session\s*:\s*([^\]\\]+)\\?\])?\s*:\s*(.*)$",
     re.IGNORECASE,
 )
-_REPLY_LINE_RE = re.compile(r"^\s*REPLY(?:\s*[\[\(][^\]\)]*[\]\)])?\s*:", re.IGNORECASE)
+_REPLY_LINE_RE = re.compile(r"^\s*REPLY(?:\s*\\?[\[\(][^\]\)]*\\?[\]\)])?\s*:", re.IGNORECASE)
 _NEW_SESSION_RE = re.compile(r"^\s*(?:NEW|BARU)\s*:\s*(.+)$", re.IGNORECASE | re.DOTALL)
 _DEFAULT_HISTORY_PATH = Path(".geminilive_sessions.json")
 

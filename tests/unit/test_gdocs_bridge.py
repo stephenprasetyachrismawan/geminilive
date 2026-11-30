@@ -63,6 +63,14 @@ def test_extract_pending_prompt_basic_named_and_answered() -> None:
         named_session="app-kasir",
     )
 
+    escaped = extract_pending_prompt(r"PROMPT \[session: geminilive\]: run tests")
+    assert escaped == PendingPrompt(
+        prompt_count=1,
+        text="run tests",
+        start_new_session=False,
+        named_session="geminilive",
+    )
+
     answered = (
         "PROMPT [session: app-kasir]: cek file\n\n"
         "REPLY [session: app-kasir | cli: conv-1]:\noke\n---\n"
