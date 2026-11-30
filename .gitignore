@@ -1,0 +1,30 @@
+# Virtual environments & local secrets
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+.geminilive_sessions.json
+
+# Python bytecode & packaging artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Test, lint, and typecheck caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Editors & OS
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+desktop.ini
