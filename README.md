@@ -194,8 +194,14 @@ Create or update `~/.gemini/config/hooks.json`:
 
 How `scripts/ensure_watcher.ps1` works:
 1. Checks `.geminilive_watcher.pid` — if a watcher is already running, exits immediately (no duplicates).
-2. Otherwise starts `.venv\Scripts\python.exe -m geminilive.main --watch-process Antigravity.exe` hidden in the background and logs to `.geminilive_watcher.log`.
+2. Otherwise launches `.venv\Scripts\python.exe -m geminilive.main --watch-process Antigravity.exe --log-file .geminilive_watcher.log` as a detached hidden process (via WMI `Win32_Process`) so it stays alive after the hook exits.
 3. When `Antigravity.exe` exits, the watcher automatically terminates and cleans up `.geminilive_watcher.pid`.
+
+> [!TIP]
+> For standalone or detached hook execution outside an Antigravity command sandbox, run a one-time `gdocs` login in PowerShell so the background watcher can access your Google Doc:
+> ```powershell
+> & "$env:USERPROFILE\.gemini\antigravity\bin\gdocs.cmd" auth login
+> ```
 
 ---
 
@@ -205,6 +211,7 @@ How `scripts/ensure_watcher.ps1` works:
 | --- | --- | --- | --- |
 | `GDOCS_DOC_ID` | Yes | — | Google Docs document ID (between `/d/` and `/edit` in URL) |
 | `GDOCS_POLL_SECONDS` | No | `2.0` | Polling interval in seconds |
+| `GDOCS_BIN` | No | *(auto-detected)* | Optional full path to `gdocs` / `gdocs.cmd` |
 | `GEMINILIVE_SESSION_TTL_SECONDS` | No | `600` | Idle timeout (seconds) before default session resets |
 | `GEMINILIVE_AGY_BIN` | No | `agy` | Executable name or full path to Antigravity CLI |
 | `GEMINILIVE_CLI_WORKDIR` | No | *(current dir)* | Optional working directory for `agy` subprocess |

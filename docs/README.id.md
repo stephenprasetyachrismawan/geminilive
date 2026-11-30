@@ -191,7 +191,13 @@ Tambahkan konfigurasi `SessionStart` hook di `~/.gemini/config/hooks.json`:
 ```
 
 - Anti-dobel (mengecek `.geminilive_watcher.pid`).
-- Berjalan tersembunyi dengan `--watch-process Antigravity.exe` sehingga otomatis berhenti saat Antigravity ditutup.
+- Diluncurkan sebagai proses terpisah tersembunyi (`Win32_Process`) dengan `--watch-process Antigravity.exe` dan `--log-file .geminilive_watcher.log` agar tetap hidup setelah hook selesai, lalu otomatis berhenti saat Antigravity ditutup.
+
+> [!TIP]
+> Untuk eksekusi *detached* lewat hook atau terminal biasa di luar sandbox Antigravity, jalankan login `gdocs` **1 kali saja** di PowerShell agar watcher bisa mengakses Google Doc secara mandiri:
+> ```powershell
+> & "$env:USERPROFILE\.gemini\antigravity\bin\gdocs.cmd" auth login
+> ```
 
 ---
 
@@ -201,6 +207,7 @@ Tambahkan konfigurasi `SessionStart` hook di `~/.gemini/config/hooks.json`:
 | --- | --- | --- | --- |
 | `GDOCS_DOC_ID` | Ya | — | ID dokumen Google Docs (di antara `/d/` dan `/edit`) |
 | `GDOCS_POLL_SECONDS` | Tidak | `2.0` | Interval polling dalam detik |
+| `GDOCS_BIN` | Tidak | *(otomatis)* | Path penuh opsional ke `gdocs` / `gdocs.cmd` |
 | `GEMINILIVE_SESSION_TTL_SECONDS` | Tidak | `600` | Batas waktu idle (detik) sebelum sesi default direset |
 | `GEMINILIVE_AGY_BIN` | Tidak | `agy` | Nama atau path penuh binary Antigravity CLI |
 | `GEMINILIVE_CLI_WORKDIR` | Tidak | *(folder aktif)* | Direktori kerja opsional untuk proses `agy` |
